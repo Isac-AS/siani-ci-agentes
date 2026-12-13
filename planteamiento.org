@@ -1,0 +1,184 @@
+#+title: Práctica de agentes: un mercado artificial
+#+language: es
+
+* Requisitos del trabajo
+
+** Qué hay que hacer
+
+- Diseñar un escenario verosímil de tema libre: definir el entorno,
+  identificar los agentes dinámicos y explicar sus reglas e interacciones.
+- Implementar las reglas, ejecutar experimentos en distintos escenarios,
+  recoger datos y analizar cómo evoluciona el sistema. Identificar qué
+  variables independientes se controlan, qué se mide y cómo.
+- En la clase del 13 de noviembre se pidió distinguir el *perfil* del
+  agente (rasgos o política) de su *estado* (magnitudes que cambian), y
+  mostrar cómo ambos afectan a la decisión. Se animó a incorporar tantos
+  conceptos fuertes como resulte razonable: movilidad, aprendizaje,
+  proactividad, sociabilidad, racionalidad, benevolencia y veracidad.
+  Las notas no los presentan como siete requisitos obligatorios.
+
+** Qué hay que entregar
+
+- *Fecha límite anotada en la tarea:* <2027-01-25 Mon>.
+- *PDF con estructura de trabajo científico:* motivación, estado del arte,
+  preguntas de investigación, hipótesis, planteamiento (qué se hace y
+  cómo se mide), resultados con gráficos y conclusiones sobre el
+  comportamiento observado y su relevancia.
+- *Repositorio en GitHub*, enlazado desde el PDF, con el código, el
+  dataset de resultados y la semilla o semillas utilizadas. Para poder
+  repetir el análisis, añadiremos la configuración de los experimentos,
+  los scripts de Gnuplot y las instrucciones de ejecución.
+
+** Fuentes y aclaraciones
+
+- *Enunciado copiado en la conversación (9 de diciembre):* diseño del
+  escenario, implementación, experimentación y análisis, y entrega de
+  informe o presentación junto con el código. Aunque los pasos están
+  redactados para NetLogo, la introducción admite otros frameworks. El
+  profesor confirmó después, según lo comentado en la conversación, que
+  NetLogo no es obligatorio. Usaremos Common Lisp.
+- [[file:../siani-org/journal/daily.org::1810][Diario de CI, viernes 13 de noviembre de 2026]]: perfil, estado y
+  vector de decisión. También método científico, variables, resultados
+  estadísticos y condiciones de entrega. Es la sesión que concreta el
+  formato PDF de entre las opciones del enunciado.
+- [[file:../siani-org/journal/daily.org::1355][Diario de CI, viernes 6 de noviembre de 2026]]: importancia de la
+  semilla y discusión del orden temporal de los eventos. El ejercicio de
+  [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1105][tiempo continuo]] figura como tarea aparte. No consta como requisito de
+  esta práctica.
+- [[file:../siani-org/journal/daily.org::687][Diario de CI, 22 de octubre de 2026]]: ticks, autonomía y reactividad,
+  proactividad como planificación y sociabilidad como comunicación
+  directa o indirecta.
+- [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1131][Tarea «Práctica de agentes»]]: fecha, PDF, repositorio, datos y semilla.
+  Se menciona de pasada un archivo con referencia inmutable (probablemente
+  Zenodo), sin que quede claro si se pide para la entrega.
+- [[file:../siani-org/journal/daily.org::2193][Diario de CI, viernes 20 de noviembre de 2026]]: consta que se
+  comentaron las prácticas, pero no se anotó una ponderación entre
+  planteamiento e implementación. Priorizamos el planteamiento por el
+  énfasis del 13 de noviembre en justificar la pregunta, las decisiones
+  de los agentes y las medidas, no porque conste un peso en la nota.
+
+* Idea: de las órdenes individuales a la volatilidad del mercado
+
+Simular la compraventa de un único activo ficticio en una moneda ficticia.
+Cada operador decide qué hacer a partir de sus recursos y de lo que sabe
+sobre el mercado. Las órdenes se cruzan en un libro común. El precio
+negociado no es una variable impuesta: sale de las operaciones entre
+agentes y pasa a formar parte de lo que observan en rondas posteriores.
+
+*Pregunta inicial:* ¿cambia el agrupamiento de la volatilidad al sustituir
+parte de los operadores aleatorios por seguidores de tendencia?
+
+*Hipótesis de trabajo:* una señal compartida puede sincronizar órdenes de
+compra o de venta, generando rachas de movimientos grandes. Esperamos una
+mayor autocorrelación de los retornos absolutos a retardos cortos en el
+mercado mixto. Podría no aumentar, por ejemplo si los operadores se quedan
+sin contrapartida. Ese resultado también responde a la pregunta.
+
+Para el estado del arte, buscar trabajos sobre mercados artificiales con
+libro de órdenes y sobre el agrupamiento de volatilidad en mercados
+reales. La comparación con una bolsa sirve para motivar el patrón, no para
+validar el modelo entero ni para equiparar un tick a un día bursátil.
+
+*Alcance acordado:* corridas por lotes en Common Lisp, resultados en CSV y
+figuras estáticas con Gnuplot. Sin interfaz interactiva ni simulación en
+directo. El diseño de abajo es un borrador para discutir antes de programar.
+
+* Planteamiento del entorno y los agentes
+
+** Entorno: qué significa que haya mercado
+
+- Versión inicial propuesta: compraventa al contado con efectivo e
+  inventario finitos. No se puede ofertar una compra sin saldo ni vender
+  lo que no se posee. Una sola unidad por orden y precios positivos en
+  múltiplos de un incremento mínimo. Arrancar con un precio de referencia
+  y ambas clases de recursos repartidas entre los agentes.
+- Una orden limitada indica el máximo que el comprador acepta pagar o el
+  mínimo que el vendedor acepta cobrar. Se cruza con la mejor orden
+  contraria compatible, dando prioridad a la más antigua en caso de empate.
+  Se ejecuta al precio de la orden que ya esperaba en el libro. Si no hay
+  cruce, queda pendiente durante un número fijo de ticks. El efectivo o
+  la unidad comprometida se reservan al aceptar la orden y se liberan al
+  expirar. En una ejecución se liquida al precio efectivo y se devuelve
+  al comprador el sobrante de la reserva. No hay cruces consigo mismo.
+- Ejemplo: hay una venta a 101 y llega una compra con límite 102. Se
+  transfiere un activo y 101 unidades de dinero. El último precio negociado
+  pasa a 101. Si el límite de compra fuese 100, no habría operación.
+- Un tick es una ronda de decisión, no una unidad de tiempo real. Primero
+  se retiran las órdenes vencidas. Todos los agentes deciden usando la
+  misma información pública al comienzo de la ronda. Después se barajan
+  las nuevas órdenes con un generador reproducible y se procesan una a
+  una. El cierre es el último precio negociado; sin cruces se conserva el
+  cierre anterior y se registra volumen cero. Antes del primer cruce el
+  precio de referencia sirve como cierre inicial, no como una operación.
+
+** Agentes: perfil, estado y regla de decisión
+
+| Pieza | Propuesta inicial |
+|-------+-------------------|
+| Perfil | Estrategia, probabilidad de activarse y regla de agresividad al fijar el precio límite. |
+| Estado propio | Saldo e inventario libres y comprometidos, y orden pendiente si la hay. |
+| Observación | Cierre e historial público disponible hasta el tick anterior. |
+| Decisión | Vector (lado, precio límite, cantidad), o esperar. Se propone una sola orden viva por agente. |
+
+- *Operador aleatorio:* si se activa, elige comprar o vender al azar.
+  Sigue las mismas restricciones de saldo e inventario que los demás.
+- *Seguidor de tendencia:* si se activa, la señal de tendencia inclina la
+  decisión hacia comprar o vender. Primera opción: signo del histograma
+  MACD, con lado aleatorio cuando la señal es neutra. Alternativa más fácil
+  de explicar: signo del retorno acumulado de los últimos ticks. Elegir
+  una sola señal para el experimento base. Ambos tipos comparten la regla
+  de activación y la distribución de precios límite respecto al último
+  cierre. Esta distribución debe permitir tanto órdenes que puedan cruzar
+  como órdenes que puedan aportar liquidez al libro.
+- *Ejemplo de perfil y estado:* dos agentes ven una señal alcista. Un
+  seguidor puede proponer una compra y un aleatorio una venta. Si el
+  seguidor no puede pagar su límite o ya tiene una orden viva, espera.
+  Esta diferencia se puede comprobar sin ejecutar una corrida larga.
+- *Conceptos de clase:* hay autonomía al decidir sin un planificador
+  central, reactividad a precios y sociabilidad indirecta a través del
+  libro. Las restricciones de recursos y las reglas de decisión explícitas
+  permiten discutir una racionalidad limitada. Consultar un indicador no
+  es aprender, y reaccionar a él no equivale a planificar. Si interesa
+  añadir proactividad, un ejemplo sería mantener un objetivo de inventario
+  durante varias rondas y ajustar las órdenes para alcanzarlo. No hace
+  falta inventar movilidad espacial, benevolencia o veracidad para el
+  modelo base.
+
+** Experimento: qué cambia y qué se mira
+
+- *Variable independiente:* proporción de seguidores de tendencia. Primer
+  contraste: 0 % frente a una proporción mixta a fijar antes de medir.
+  Mantener constantes el tamaño de población, los recursos iniciales,
+  la duración y las reglas del libro y de envío de órdenes. Repetir ambos
+  escenarios con el mismo conjunto de semillas, sin elegir la mejor corrida.
+- *Medida principal:* autocorrelación del retorno logarítmico absoluto a
+  retardos cortos, calculada por corrida y resumida entre corridas.
+  Registrar también volumen, órdenes de compra y venta por estrategia y
+  fracción de ticks sin operaciones. Esto permite comprobar si las órdenes
+  se alinean en una dirección y si el resultado coincide con una caída de
+  la actividad. Una corrida con retornos absolutos constantes no tiene
+  autocorrelación definida.
+- *Figuras y datos:* precio y volumen de una corrida ilustrativa y gráfico
+  comparativo de la métrica principal entre escenarios. Guardar una fila
+  por tick y otra por operación en CSV, vinculadas al escenario, semilla
+  y parámetros de la corrida. Si se usa MACD, usar un calentamiento común
+  antes de comparar y excluirlo de las métricas.
+- *Comprobaciones del modelo:* con un libro pequeño, verificar a mano los
+  empates por antigüedad, la expiración y el caso sin cruce. Verificar que
+  efectivo y unidades totales se conservan, contando lo reservado.
+
+** Decisiones por cerrar antes de implementar
+
+- [ ] Acordar cómo se cotiza y cuánto duran las órdenes. Candidato para
+  una prueba a mano: sumar al último cierre un desplazamiento aleatorio
+  de −1, 0 o +1 incrementos, tanto para compras como para ventas. Así
+  pueden aparecer cruces y órdenes pendientes sin forzar operaciones.
+  Comprobar si arranca con el libro vacío y cuándo se agota la contrapartida.
+- [ ] Elegir la señal de tendencia y precisar su ventana, neutralidad y
+  calentamiento. Definir qué hacer si la acción elegida no es factible.
+- [ ] Fijar población, saldos e inventarios, proporción de seguidores,
+  duración, número de semillas y retardos de la métrica tras un piloto.
+  Separar ese piloto de las corridas que se usarán en el informe.
+- [ ] Decidir si una extensión responde a una segunda pregunta. RSI o
+  comunicación explícita son candidatos. Futuros, cortos y apalancamiento
+  cambiarían las reglas de recursos y se aplazan para el primer contraste.
