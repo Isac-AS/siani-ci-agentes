@@ -123,6 +123,11 @@ agentes y pasa a formar parte de lo que observan en rondas posteriores.
 *Pregunta inicial:* ¿cambia el agrupamiento de la volatilidad al sustituir
 parte de los operadores aleatorios por seguidores de tendencia?
 
+El objetivo del experimento es explicar cómo las estrategias afectan al
+mercado. La rentabilidad de los operadores es un resultado secundario:
+la medimos sin exigir que cada agente busque la orden que maximice su
+patrimonio.
+
 *Hipótesis de trabajo:* una señal compartida puede sincronizar órdenes de
 compra o de venta, generando rachas de movimientos grandes. Esperamos una
 mayor autocorrelación de los retornos absolutos a retardos cortos en el
@@ -142,53 +147,94 @@ directo. El diseño de abajo es un borrador para discutir antes de programar.
 
 ** Entorno: qué significa que haya mercado
 
-- Versión inicial propuesta: compraventa al contado con efectivo e
-  inventario finitos. No se puede ofertar una compra sin saldo ni vender
-  lo que no se posee. Una sola unidad por orden y precios positivos en
-  múltiplos de un incremento mínimo. Arrancar con un precio de referencia
-  y ambas clases de recursos repartidas entre los agentes.
-- Una orden limitada indica el máximo que el comprador acepta pagar o el
-  mínimo que el vendedor acepta cobrar. Se cruza con la mejor orden
-  contraria compatible, dando prioridad a la más antigua en caso de empate.
-  Se ejecuta al precio de la orden que ya esperaba en el libro. Si no hay
-  cruce, queda pendiente durante un número fijo de ticks. El efectivo o
-  la unidad comprometida se reservan al aceptar la orden y se liberan al
-  expirar. En una ejecución se liquida al precio efectivo y se devuelve
-  al comprador el sobrante de la reserva. No hay cruces consigo mismo.
+El mercado es al contado, con un único activo y una única divisa.
+
+| Propiedad | Origen | Qué representa |
+|-----------+--------+----------------|
+| Precio de referencia inicial | Parámetro | Cierre inicial para orientar las primeras órdenes. No corresponde a una compraventa. |
+| Libro de órdenes | Estado | Compras y ventas pendientes, ordenadas por precio y antigüedad. Puede arrancar vacío. |
+| Mejor compra y mejor venta | Derivadas del libro | Mayor precio de compra y menor precio de venta pendientes. Si un lado está vacío, el precio de ese lado no está definido. |
+| Último precio negociado | Estado | Precio de la última compraventa ejecutada. No existe antes del primer cruce y no cambia al añadir o retirar órdenes sin negociar. |
+| Historial por ronda | Registro | Cierre y volumen negociado en cada ronda. El volumen cuenta cada unidad intercambiada una sola vez. |
+| Indicadores públicos | Derivados del historial | Señales que los agentes pueden consultar, como la tendencia de los cierres. |
+| Reglas del mercado | Configuración | Validación, prioridad de cruce, caducidad de órdenes y liquidación de las operaciones. |
+
+Usamos «último precio», «mejor compra» y «mejor venta» en lugar de la
+etiqueta ambigua «cotización». La capitalización sería
+~precio * unidades totales en circulación~. Con una oferta fija, se mueve
+en proporción al precio, así que no aporta información nueva al modelo base.
+
+- Cada orden es limitada y de una sola unidad. El límite indica lo máximo
+  que se quiere pagar al comprar o lo mínimo que se quiere cobrar al vender.
+  Los precios son positivos y múltiplos de un incremento mínimo.
+- Se cruza con la mejor orden contraria compatible, con prioridad para la
+  más antigua si hay empate. Se ejecuta al precio de la orden que ya esperaba
+  en el libro. No hay cruces consigo mismo.
+- Al aceptar la orden, se reserva el efectivo necesario para cubrir el límite
+  o la unidad que se quiere vender. Si no hay cruce, la orden queda pendiente
+  hasta que se ejecute o venza tras un número fijo de rondas. Al vencer se
+  libera la reserva. Si se ejecuta por debajo del límite de compra, se
+  devuelve al comprador el sobrante.
 - Ejemplo: hay una venta a 101 y llega una compra con límite 102. Se
   transfiere un activo y 101 unidades de dinero. El último precio negociado
   pasa a 101. Si el límite de compra fuese 100, no habría operación.
 - Un tick es una ronda de decisión, no una unidad de tiempo real. Primero
-  se retiran las órdenes vencidas. Todos los agentes deciden usando la
-  misma información pública al comienzo de la ronda. Después se barajan
-  las nuevas órdenes con un generador reproducible y se procesan una a
-  una. El cierre es el último precio negociado; sin cruces se conserva el
-  cierre anterior y se registra volumen cero. Antes del primer cruce el
-  precio de referencia sirve como cierre inicial, no como una operación.
+  se retiran las órdenes vencidas. Los agentes deciden con la misma
+  información pública de mercado al comienzo de la ronda. Después se
+  barajan las nuevas órdenes con un generador reproducible y se procesan
+  una a una. Se registra como cierre el precio de la última operación de la
+  ronda. Si no hay cruces, se conserva el cierre anterior y el volumen es
+  cero. Antes del primer cruce se arrastra el precio de referencia inicial.
 
 ** Agentes: perfil, estado y regla de decisión
 
-| Pieza | Propuesta inicial |
-|-------+-------------------|
-| Perfil | Estrategia, probabilidad de activarse y regla de agresividad al fijar el precio límite. |
-| Estado propio | Saldo e inventario libres y comprometidos, y orden pendiente si la hay. |
-| Observación | Cierre e historial público disponible hasta el tick anterior. |
-| Decisión | Vector (lado, precio límite, cantidad), o esperar. Se propone una sola orden viva por agente. |
+| Propiedad | Tipo | Qué representa |
+|-----------+------+----------------|
+| Saldo en divisa | Estado | Efectivo libre y reservado en una orden de compra. |
+| Inventario del activo | Estado | Unidades libres y reservadas en una orden de venta. |
+| Orden pendiente | Estado | Orden viva, si la hay. Se propone un máximo de una por agente. |
+| Indicadores consultados | Perfil | Lista de señales opcionales que consulta. El seguidor consulta la tendencia y el aleatorio no. Ambos usan el último cierre al cotizar. |
+| Estrategia de inversión | Perfil | Regla para elegir el lado. El perfil también recoge la probabilidad de activarse y la regla para fijar el precio límite. |
+| Aversión al riesgo | Perfil opcional | Podría representarse con un límite de inventario. En el experimento base no se varía entre perfiles. |
+| Acción | Salida de la decisión | Vector (lado, precio límite, cantidad), o esperar. La cantidad es una unidad en el modelo base. |
 
-- *Operador aleatorio:* si se activa, elige comprar o vender al azar.
-  Sigue las mismas restricciones de saldo e inventario que los demás.
-- *Seguidor de tendencia:* si se activa, la señal de tendencia inclina la
-  decisión hacia comprar o vender. Primera opción: signo del histograma
-  MACD, con lado aleatorio cuando la señal es neutra. Alternativa más fácil
-  de explicar: signo del retorno acumulado de los últimos ticks. Elegir
-  una sola señal para el experimento base. Ambos tipos comparten la regla
-  de activación y la distribución de precios límite respecto al último
-  cierre. Esta distribución debe permitir tanto órdenes que puedan cruzar
-  como órdenes que puedan aportar liquidez al libro.
-- *Ejemplo de perfil y estado:* dos agentes ven una señal alcista. Un
-  seguidor puede proponer una compra y un aleatorio una venta. Si el
-  seguidor no puede pagar su límite o ya tiene una orden viva, espera.
-  Esta diferencia se puede comprobar sin ejecutar una corrida larga.
+Se reparte inicialmente efectivo e inventario entre los operadores. Sin
+inventario inicial no hay quién venda si el libro arranca vacío. En cada
+ronda ambos perfiles usan la misma regla de activación y la misma
+configuración para fijar el precio límite respecto al último cierre. Si
+el agente no se activa, ya tiene una orden viva o no dispone del efectivo
+o inventario libre para la acción elegida, espera. No se permite vender
+lo que no se posee.
+
+*** Señal pública de tendencia
+
+La tendencia describe la dirección en la que se ha movido el precio.
+Al cerrar una ronda se calcula el retorno simple de una ventana de cinco
+rondas como propuesta inicial. Queda disponible para la siguiente ronda.
+
+#+begin_example
+señal(t) = cierre(t) / cierre(t - 5) - 1
+#+end_example
+
+El cierre de la ronda 0 es el precio de referencia inicial. Si el cierre
+pasó de 100 a 102 en esa ventana, la señal es +0.02 (+2 %). La señal se
+considera neutra si el retorno es cero o aún no han cerrado cinco rondas.
+La señal no es una probabilidad. El agente la traduce en una probabilidad
+de elegir el lado de compra si se ha activado:
+
+| Señal | Probabilidad de elegir compra (seguidor) |
+|-------+------------------------------------------|
+| Positiva | 0.70 |
+| Neutra | 0.50 |
+| Negativa | 0.30 |
+
+El operador aleatorio usa 0.50 independientemente de la señal. La
+probabilidad de elegir venta es ~1 - probabilidad_de_compra~. Se sortea
+un número uniforme entre 0 (incluido) y 1 (excluido); si es menor que la
+probabilidad de compra se elige comprar, si no, vender. Elegir un lado no
+garantiza enviar ni ejecutar la orden. La preferencia por seguir la señal
+es distinta de limitar la exposición: un agente con un tope de inventario
+podría esperar aunque la señal favorezca comprar.
 
 ** Propiedades de los agentes: qué se espera y cómo comprobarlo
 
@@ -229,11 +275,11 @@ el balance al implementar:
    propone el operador y distinguir su decisión de la validación del libro.
 2. Fijar el perfil, el estado y los sorteos. Cambiar el cierre manteniendo
    el mismo desplazamiento de cotización y comprobar que cambia el límite.
-   En el seguidor, variar además el historial con el mismo cierre y
-   comprobar si cambia el lado cuando cambia el signo de la señal.
+   En el seguidor, variar el historial con el mismo cierre: con un sorteo
+   de lado de 0.60, una señal positiva da compra y una negativa da venta.
 3. Repetir un caso de dos operadores con y sin una orden contraria
-   compatible. Comprobar el cruce, el cierre y su efecto en la decisión de
-   la siguiente ronda con los sorteos fijados.
+   compatible. Comprobar el cruce, el cierre y qué datos quedan disponibles
+   para decidir en la siguiente ronda.
 
 Si queremos añadir una propiedad fuerte, la primera candidata es la
 proactividad. Se puede ensayar un plan de inventario con horizonte de
@@ -243,39 +289,82 @@ para no confundir su efecto con el de seguir la tendencia.
 
 ** Experimento: qué cambia y qué se mira
 
+*** Comparación de escenarios
+
 - *Variable independiente:* proporción de seguidores de tendencia. Primer
   contraste: 0 % frente a una proporción mixta a fijar antes de medir.
   Mantener constantes el tamaño de población, los recursos iniciales,
   la duración y las reglas del libro y de envío de órdenes. Repetir ambos
   escenarios con el mismo conjunto de semillas, sin elegir la mejor corrida.
-- *Medida principal:* autocorrelación del retorno logarítmico absoluto a
-  retardos cortos, calculada por corrida y resumida entre corridas.
-  Registrar también volumen, órdenes de compra y venta por estrategia y
-  fracción de ticks sin operaciones. Esto permite comprobar si las órdenes
-  se alinean en una dirección y si el resultado coincide con una caída de
-  la actividad. Una corrida con retornos absolutos constantes no tiene
-  autocorrelación definida.
-- *Figuras y datos:* precio y volumen de una corrida ilustrativa y gráfico
-  comparativo de la métrica principal entre escenarios. Guardar una fila
-  por tick y otra por operación en CSV, vinculadas al escenario, semilla
-  y parámetros de la corrida. Si se usa MACD, usar un calentamiento común
-  antes de comparar y excluirlo de las métricas.
-- *Comprobaciones del modelo:* con un libro pequeño, verificar a mano los
-  empates por antigüedad, la expiración y el caso sin cruce. Verificar que
-  efectivo y unidades totales se conservan, contando lo reservado.
+
+*** Indicador principal: agrupamiento de la volatilidad
+
+La tendencia indica dirección. El agrupamiento mide si los movimientos
+fuertes tienden a ocurrir cerca unos de otros, sean subidas o bajadas.
+Por ejemplo, los retornos +4 %, -4 % y +3 % forman un tramo movido aunque
+alternen de signo, frente a otro con +0.2 %, -0.1 % y +0.1 %.
+
+#+begin_example
+retorno_log(t) = ln(cierre(t) / cierre(t - 1))
+tamaño(t)      = abs(retorno_log(t))
+#+end_example
+
+Si la corrida dura T rondas, para un retardo de una ronda calculamos la
+correlación de Pearson entre los tamaños de las rondas 1 a T-1 y los de
+las rondas 2 a T. Para un retardo ~k~, emparejamos el tamaño de la ronda
+~t~ con el de ~t + k~, cuando ambos existen. Una correlación positiva
+indica que los movimientos grandes tienden a ir seguidos de otros grandes
+y los pequeños de otros pequeños al retardo elegido. Si alguna de las
+series emparejadas es constante o no hay suficientes pares, el resultado
+no está definido. Calculamos el indicador por corrida y lo comparamos
+entre escenarios.
+
+Registramos también volumen, órdenes de compra y venta por estrategia y
+la fracción de rondas sin operaciones. Un retorno cero puede indicar una
+ronda sin cruces o una con operaciones cuyo cierre coincide con el anterior.
+Esta medida de agrupamiento es para evaluar el experimento, no una señal
+que usen los operadores para elegir el lado.
+
+*** Indicador secundario: resultado de cada agente
+
+Valoramos el patrimonio al inicio y al final, contando el efectivo y las
+unidades del activo tanto libres como reservados. Para todos los agentes
+usamos el mismo precio de referencia inicial y el mismo cierre final.
+
+#+begin_example
+patrimonio = efectivo_total + unidades_totales * precio_de_valoración
+ganancia = patrimonio_final - patrimonio_inicial
+rentabilidad_pct = 100 * ganancia / patrimonio_inicial
+#+end_example
+
+La rentabilidad porcentual se calcula si el patrimonio inicial es positivo.
+Por ejemplo, si un agente empieza con 200 en efectivo, compra una unidad a
+100 y el mercado cierra a 120, termina con patrimonio de 220 y ganancia de
+20. Esa ganancia es en valoración: no necesita haber vendido para medirla.
+Resumimos ganancia y rentabilidad por estrategia.
+
+*** Figuras, datos y comprobaciones
+
+- Mostrar el precio y volumen de una corrida ilustrativa y comparar la
+  métrica principal entre escenarios. Guardar en CSV una fila por ronda,
+  otra por operación y un resumen de patrimonio inicial y final por agente,
+  vinculados al escenario, semilla y parámetros de la corrida.
+- Con un libro pequeño, verificar a mano los empates por antigüedad, la
+  expiración y el caso sin cruce. Verificar que se conservan el efectivo y
+  las unidades totales, contando lo reservado.
 
 ** Decisiones por cerrar antes de implementar
 
 - [ ] Acordar cómo se cotiza y cuánto duran las órdenes. Candidato para
   una prueba a mano: sumar al último cierre un desplazamiento aleatorio
-  de −1, 0 o +1 incrementos, tanto para compras como para ventas. Así
+  de -1, 0 o +1 incrementos, tanto para compras como para ventas. Así
   pueden aparecer cruces y órdenes pendientes sin forzar operaciones.
   Comprobar si arranca con el libro vacío y cuándo se agota la contrapartida.
-- [ ] Elegir la señal de tendencia y precisar su ventana, neutralidad y
-  calentamiento. Definir qué hacer si la acción elegida no es factible.
+- [ ] Probar la ventana de cinco rondas y las probabilidades propuestas.
+  Fijar sus valores antes de las corridas para el informe.
 - [ ] Fijar población, saldos e inventarios, proporción de seguidores,
   duración, número de semillas y retardos de la métrica tras un piloto.
   Separar ese piloto de las corridas que se usarán en el informe.
-- [ ] Decidir si una extensión responde a una segunda pregunta. RSI o
+- [ ] Decidir si una extensión responde a una segunda pregunta. MACD, RSI o
   comunicación explícita son candidatos. Futuros, cortos y apalancamiento
   cambiarían las reglas de recursos y se aplazan para el primer contraste.
