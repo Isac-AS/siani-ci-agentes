@@ -3,6 +3,73 @@
 
 * Requisitos del trabajo
 
+** Enunciado original
+
+#+begin_quote
+Esta tarea proporciona a los alumnos la oportunidad de aplicar
+conceptos de simulación y programación multiagente en un contexto
+práctico y realista. Les permite explorar cómo los agentes estáticos
+interactúan en diferentes escenarios y desarrollar habilidades de
+análisis y presentación de resultados.
+
+Usando NetLogo o cualquier otro framework para sistemas multiagente,
+hay que desarrollar una simulación realista de un escenario que
+involucra agentes estáticos. Aunque el tema es libre se proponen
+algunos escenarios posibles como el incendio en un bosque o la
+transmisión del calor en una superficie .
+
+Paso 1: Diseño de la simulación
+
+    Diseñen el entorno de la simulación en NetLogo, definiendo las
+    características clave del escenario elegido.
+
+    Identifiquen los agentes estáticos en el escenario. Por ejemplo,
+    en la simulación de incendio en el bosque, los agentes estáticos
+    podrían representar árboles, mientras que en la simulación de
+    transmisión de calor, podrían ser diferentes tipos de materiales
+    aislantes.
+
+Paso 2: Implementación de reglas y comportamientos
+
+    Definan las reglas y comportamientos de los agentes
+    estáticos. ¿Cómo interactúan los árboles en un incendio? ¿Cómo se
+    propaga el calor en la superficie con diferentes tipos de
+    aislantes?
+
+    Utilicen el lenguaje de programación de NetLogo para codificar
+    estas reglas y comportamientos.
+
+Paso 3: Experimentación y análisis
+
+    Ejecuten la simulación y realicen experimentos para observar el
+    comportamiento de los agentes estáticos en el escenario.
+
+    Recopilen datos y realicen análisis para comprender cómo se
+    desarrolla el escenario a lo largo del tiempo.
+
+Paso 4: Presentación de resultados
+
+    Preparen un informe o presentación que incluya:
+    - Una descripción detallada del escenario y los agentes estáticos.
+    - Los resultados de la simulación, incluyendo gráficos y
+      visualizaciones.
+    - Conclusiones sobre el comportamiento observado y su relevancia
+      en el contexto del escenario elegido.
+
+Entrega: Deben entregar su informe o presentación junto con el código
+de la simulación en NetLogo.
+#+end_quote
+
+El enunciado escrito habla de agentes *estáticos*. Las notas de CI del
+[[file:../siani-org/journal/daily.org::1810][viernes 13 de noviembre]] recogen la práctica con agentes *dinámicos* y
+mencionan el mercado como posible escenario. Para este planteamiento
+seguimos esa indicación de clase: los operadores deciden en cada ronda y
+cambian de estado, aunque no se desplacen por un espacio.
+
+La introducción del enunciado admite otros frameworks. Según la
+aclaración del profesor, NetLogo no es obligatorio. Implementaremos la
+simulación en *Common Lisp*.
+
 ** Qué hay que hacer
 
 - Diseñar un escenario verosímil de tema libre: definir el entorno,
@@ -10,12 +77,11 @@
 - Implementar las reglas, ejecutar experimentos en distintos escenarios,
   recoger datos y analizar cómo evoluciona el sistema. Identificar qué
   variables independientes se controlan, qué se mide y cómo.
-- En la clase del 13 de noviembre se pidió distinguir el *perfil* del
-  agente (rasgos o política) de su *estado* (magnitudes que cambian), y
-  mostrar cómo ambos afectan a la decisión. Se animó a incorporar tantos
-  conceptos fuertes como resulte razonable: movilidad, aprendizaje,
-  proactividad, sociabilidad, racionalidad, benevolencia y veracidad.
-  Las notas no los presentan como siete requisitos obligatorios.
+- Distinguir el *perfil* del agente (rasgos o política) de su *estado*
+  (magnitudes que cambian) y mostrar cómo ambos afectan al vector de
+  decisión. Intentar incorporar tantas propiedades fuertes como tengan
+  sentido y justificar cuáles se pueden demostrar con las reglas. Las
+  notas no indican que las siete sean obligatorias.
 
 ** Qué hay que entregar
 
@@ -31,31 +97,20 @@
 
 ** Fuentes y aclaraciones
 
-- *Enunciado copiado en la conversación (9 de diciembre):* diseño del
-  escenario, implementación, experimentación y análisis, y entrega de
-  informe o presentación junto con el código. Aunque los pasos están
-  redactados para NetLogo, la introducción admite otros frameworks. El
-  profesor confirmó después, según lo comentado en la conversación, que
-  NetLogo no es obligatorio. Usaremos Common Lisp.
-- [[file:../siani-org/journal/daily.org::1810][Diario de CI, viernes 13 de noviembre de 2026]]: perfil, estado y
-  vector de decisión. También método científico, variables, resultados
-  estadísticos y condiciones de entrega. Es la sesión que concreta el
-  formato PDF de entre las opciones del enunciado.
-- [[file:../siani-org/journal/daily.org::1355][Diario de CI, viernes 6 de noviembre de 2026]]: importancia de la
-  semilla y discusión del orden temporal de los eventos. El ejercicio de
-  [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1105][tiempo continuo]] figura como tarea aparte. No consta como requisito de
-  esta práctica.
-- [[file:../siani-org/journal/daily.org::687][Diario de CI, 22 de octubre de 2026]]: ticks, autonomía y reactividad,
-  proactividad como planificación y sociabilidad como comunicación
-  directa o indirecta.
-- [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1131][Tarea «Práctica de agentes»]]: fecha, PDF, repositorio, datos y semilla.
-  Se menciona de pasada un archivo con referencia inmutable (probablemente
-  Zenodo), sin que quede claro si se pide para la entrega.
-- [[file:../siani-org/journal/daily.org::2193][Diario de CI, viernes 20 de noviembre de 2026]]: consta que se
-  comentaron las prácticas, pero no se anotó una ponderación entre
-  planteamiento e implementación. Priorizamos el planteamiento por el
-  énfasis del 13 de noviembre en justificar la pregunta, las decisiones
-  de los agentes y las medidas, no porque conste un peso en la nota.
+- [[file:../siani-org/journal/daily.org::316][CI, jueves 8 de octubre]]: las decisiones se toman en cada agente, no en
+  una unidad central que les dicta sus acciones.
+- [[file:../siani-org/journal/daily.org::687][CI, jueves 22 de octubre]]: distinción entre conceptos débiles y fuertes,
+  ticks, comunicación directa o indirecta y redes de contratos.
+- [[file:../siani-org/journal/daily.org::933][CI, jueves 29 de octubre]]: hipótesis, experimentación y amenazas a la
+  validez.
+- [[file:../siani-org/journal/daily.org::1355][CI, viernes 6 de noviembre]]: importancia de la semilla y del orden
+  temporal de los eventos. El [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1102][ejercicio de tiempo continuo]] figura aparte.
+- [[file:../siani-org/journal/daily.org::1810][CI, viernes 13 de noviembre]]: recapitulación de las propiedades fuertes,
+  práctica con agentes dinámicos, perfil, estado y vector de decisión.
+  También concreta el PDF y el material necesario para reproducir el
+  análisis. La [[file:../siani-org/projects/active/ci-computacion-inteligente.org::1125][tarea «Práctica de agentes»]] recoge la fecha y la entrega.
+- [[file:../siani-org/journal/daily.org::2193][CI, viernes 20 de noviembre]]: se comentaron las prácticas. No se anotó
+  una ponderación entre planteamiento e implementación.
 
 * Idea: de las órdenes individuales a la volatilidad del mercado
 
@@ -134,15 +189,57 @@ directo. El diseño de abajo es un borrador para discutir antes de programar.
   seguidor puede proponer una compra y un aleatorio una venta. Si el
   seguidor no puede pagar su límite o ya tiene una orden viva, espera.
   Esta diferencia se puede comprobar sin ejecutar una corrida larga.
-- *Conceptos de clase:* hay autonomía al decidir sin un planificador
-  central, reactividad a precios y sociabilidad indirecta a través del
-  libro. Las restricciones de recursos y las reglas de decisión explícitas
-  permiten discutir una racionalidad limitada. Consultar un indicador no
-  es aprender, y reaccionar a él no equivale a planificar. Si interesa
-  añadir proactividad, un ejemplo sería mantener un objetivo de inventario
-  durante varias rondas y ajustar las órdenes para alcanzarlo. No hace
-  falta inventar movilidad espacial, benevolencia o veracidad para el
-  modelo base.
+
+** Propiedades de los agentes: qué se espera y cómo comprobarlo
+
+En la [[file:../siani-org/journal/daily.org::701][clase del 22 de octubre]] se anotaron dos propiedades *débiles*:
+*autonomía* y *reactividad*. Allí se introdujeron cuatro propiedades
+*fuertes*: movimiento, aprendizaje, proactividad y sociabilidad. La
+[[file:../siani-org/journal/daily.org::1820][recapitulación del 13 de noviembre]] recoge siete: movilidad (movimiento),
+aprendizaje, proactividad, sociabilidad, racionalidad, benevolencia y
+veracidad. Usaremos esa lista para valorar el diseño, no como rúbrica de
+calificación.
+
+| Grupo | Propiedad | Criterio observable | Mercado base (previsto, sin verificar) |
+|-------+-----------+---------------------+----------------------------------------|
+| Débil | Autonomía | El operador elige y propone su acción con su propia regla. | Sí, en ambos perfiles. El libro valida y cruza, pero no decide qué orden propone cada agente. |
+| Débil | Reactividad | Al cambiar la observación pública y fijar estado y sorteos, cambia la respuesta. | Sí. El cierre afecta al precio límite en ambos perfiles y la señal afecta al lado en el seguidor. |
+| Fuerte | Movilidad | El agente cambia de posición dentro de un entorno espacial. | No aplica: cambiar el inventario no es desplazarse. |
+| Fuerte | Aprendizaje | La experiencia modifica la política o sus parámetros. Con los mismos datos, la política actualizada puede decidir distinto. | No. Consultar precios pasados con una regla fija no modifica la política. |
+| Fuerte | Proactividad | El agente mantiene un objetivo y sigue o reajusta un plan a lo largo de varias rondas. | No. Seguir una señal es reaccionar. Candidato: planificar varias órdenes para alcanzar un inventario objetivo. |
+| Fuerte | Sociabilidad | La acción de un agente llega a otro, directamente o a través del entorno, y afecta a sus opciones o decisiones. | Sí, indirecta: una orden aporta contrapartida y un cruce cambia el precio público que otros usan. |
+| Fuerte | Racionalidad | La elección es coherente con un objetivo explícito, la información y las alternativas disponibles. | Parcial. Hay reglas de decisión y restricciones de recursos, pero no una elección explícita entre alternativas según un objetivo. |
+| Fuerte | Benevolencia | El agente toma alguna decisión en beneficio del sistema, incluso si no es la mejor para sí. | No. No hay un objetivo del sistema en la política individual. |
+| Fuerte | Veracidad | Si el agente comunica un hecho o un estado propio, se puede contrastar el mensaje con el estado real. | No evaluable: las órdenes expresan ofertas, no informes sobre el estado del agente. Validar recursos en el libro no prueba veracidad. |
+
+*Cooperatividad.* No aparece como propiedad separada en las listas
+anotadas. El 22 de octubre se habló de redes de contratos como ejemplo de
+proactividad y sociabilidad. Si queremos incluir cooperación, la
+comprobaremos aparte: al menos dos agentes coordinan acciones para un
+objetivo compartido. Cruzar una compra y una venta muestra interacción,
+pero no demuestra cooperación ni benevolencia.
+
+*Balance provisional:* 2 de 2 débiles y 1 de 7 fuertes claramente
+previstas (sociabilidad), más racionalidad parcial. No se cuentan las
+parciales ni se cambia el denominador cuando una no aplica. Para verificar
+el balance al implementar:
+
+1. Fijar observación y sorteos. Cambiar primero el perfil y luego el estado
+   propio (por ejemplo, saldo libre u orden pendiente). Registrar qué
+   propone el operador y distinguir su decisión de la validación del libro.
+2. Fijar el perfil, el estado y los sorteos. Cambiar el cierre manteniendo
+   el mismo desplazamiento de cotización y comprobar que cambia el límite.
+   En el seguidor, variar además el historial con el mismo cierre y
+   comprobar si cambia el lado cuando cambia el signo de la señal.
+3. Repetir un caso de dos operadores con y sin una orden contraria
+   compatible. Comprobar el cruce, el cierre y su efecto en la decisión de
+   la siguiente ronda con los sorteos fijados.
+
+Si queremos añadir una propiedad fuerte, la primera candidata es la
+proactividad. Se puede ensayar un plan de inventario con horizonte de
+varias rondas y comprobar que se ajusta tras una orden sin ejecutar. Si se
+incorpora al contraste principal, ambos perfiles deben compartir esa regla
+para no confundir su efecto con el de seguir la tendencia.
 
 ** Experimento: qué cambia y qué se mira
 
