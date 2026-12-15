@@ -142,7 +142,7 @@ validar el modelo entero ni para equiparar un tick a un día bursátil.
 
 *Alcance acordado:* corridas por lotes en Common Lisp, resultados en CSV y
 figuras estáticas con Gnuplot. Sin interfaz interactiva ni simulación en
-directo. El diseño de abajo fija una primera versión para el piloto.
+directo. El piloto se ejecutó con las reglas que se describen a continuación.
 
 * Planteamiento del entorno y los agentes
 
@@ -338,8 +338,8 @@ para no confundir su efecto con el de seguir la tendencia.
 - *Piloto:* 10 pares de corridas, semillas 101 a 110 y la misma duración
   y calentamiento previstos para el informe. Si en algún escenario la
   mediana de la fracción de rondas con cambio de cierre baja del 10 %, o
-  la de rondas con cierre en el mínimo supera el 5 %, se revisan cotización,
-  caducidad y recursos. No se ajusta el modelo para obtener el signo
+  la de rondas con cierre en el precio mínimo permitido (1) supera el 5 %,
+  se revisan cotización, caducidad y recursos. No se ajusta el modelo para obtener el signo
   esperado de la diferencia entre escenarios.
 - *Corridas del informe:* configuración de partida de 40 pares, semillas
   1001 a 1040 y 5 500 rondas por corrida. Se miden las últimas 5 000. Se
@@ -354,6 +354,39 @@ para no confundir su efecto con el de seguir la tendencia.
   aunque algunos no los usen. Se barajan todas las identidades y solo se
   procesan las que propusieron órdenes. Así las diferencias de actividad
   no desalinean los sorteos de los dos escenarios.
+
+*** Resultados del piloto
+
+Se ejecutaron los 10 pares previstos con una implementación provisional en
+Common Lisp (SBCL 2.6.11). Cada corrida tuvo 500 rondas de calentamiento
+y 5 000 de medición. La implementación reprodujo los saldos y el libro
+finales de la traza de referencia y comprobó en cada ronda la conservación
+del efectivo y del inventario, incluidas las reservas.
+
+| Indicador por corrida, en el tramo de medición               | Resumen de las 10 semillas | Control (0 %) | Mixto (50 %) |
+|--------------------------------------------------------------+----------------------------+---------------+--------------|
+| Rondas con cambio de cierre                                  | Mediana                    |       49.85 % |      53.25 % |
+| Rondas sin operación                                         | Mediana                    |        0.24 % |       0.39 % |
+| Rondas con cierre en el precio mínimo permitido (1)          | Mediana                    |           0 % |          0 % |
+| Menor cierre observado (unidades de divisa)                  | Mediana                    |            73 |         27.5 |
+| Autocorrelación a retardo 1 del retorno logarítmico absoluto | Media                      |         0.021 |        0.135 |
+| Autocorrelación a retardo 1 del cambio absoluto en divisa    | Media                      |         0.005 |        0.011 |
+
+Ambos escenarios superaron el 10 % de rondas con cambio de cierre y
+ninguna corrida alcanzó el precio mínimo permitido durante la medición.
+Las dos correlaciones estuvieron definidas en las 20 corridas. Se mantienen
+las reglas y los parámetros del piloto para el experimento de 40 pares.
+
+La diferencia emparejada (mixto menos control) en la correlación de los
+retornos absolutos fue positiva en los 10 pares, con una media de +0.114.
+En unidades de divisa, la diferencia media fue +0.006 y resultó positiva
+en 6 de los 10 pares. El nivel de precios ofrece una explicación posible
+de la divergencia. Una subida de una unidad desde 25 representa un 4 %,
+mientras que desde 100 representa un 1 %. Si el cierre permanece bajo
+varias rondas, cambios de una unidad producen retornos porcentuales
+relativamente grandes en rondas consecutivas. El piloto muestra esta
+diferencia entre medidas. Para evaluar el papel de la sincronización de
+órdenes hacen falta los recuentos por lado y por señal de la siguiente fase.
 
 *** Indicador principal: agrupamiento de la volatilidad
 
@@ -390,10 +423,35 @@ cero también puede corresponder a operaciones que dejan el cierre igual.
 Para interpretar la actividad del libro, se registran el volumen, el
 porcentaje de rondas sin cruce, el porcentaje con cambio de cierre, compras
 y ventas propuestas por perfil, órdenes vencidas sin cruce y esperas por
-falta de recursos desglosadas por lado. Como el mismo cambio en divisa pesa
-más en el retorno porcentual cuando el precio es bajo, se calcula también
-la correlación a retardo 1 con el cambio absoluto de cierre en divisa como
-comprobación de sensibilidad.
+falta de recursos desglosadas por lado.
+
+Como comprobación de sensibilidad, se repite el cálculo a retardo 1 con
+~abs(cierre(t) - cierre(t - 1))~, en unidades de divisa. Se usan el mismo
+tramo, el mismo contraste emparejado y el mismo método de intervalo que
+para los retornos. Se presentan las dos diferencias junto al mínimo y la
+mediana del cierre por corrida, para interpretar cuánto representa un
+incremento de precio en cada escenario.
+
+*** Diagnóstico del mecanismo: de la señal a las órdenes y al cierre
+
+En cada corrida se agrupan las rondas por el signo de la señal disponible
+al decidir (positiva, neutra o negativa). Para las órdenes de la ronda
+~t~ se usa ~señal(t - 1)~. En cada grupo se cuentan las compras y ventas
+propuestas, en total y por perfil. La fracción de compras es el número de
+compras dividido por el total de propuestas del grupo. Se informa también
+ese total y se deja la fracción sin definir cuando vale cero. Si la señal
+coordina las propuestas, se espera una fracción mayor con señal positiva
+que con señal negativa, especialmente entre los seguidores.
+
+Para comprobar qué ocurre al procesar esas propuestas, en cada ronda con
+señal positiva o negativa se calcula el saldo de órdenes (compras menos
+ventas). Dentro de cada signo de señal se compara el cambio absoluto medio
+del cierre en divisa entre rondas con saldo a favor de la señal, saldo
+cero y saldo en contra. El cambio abarca desde el cierre de ~t - 1~ hasta
+el de ~t~, tras procesar las órdenes. Se informa cuántas rondas contribuyen
+a cada media y se resumen los resultados por semilla y escenario. Así se
+puede observar si las propuestas tienden a concentrarse en un lado y si
+esa concentración coincide con movimientos mayores en divisa.
 
 *** Indicador secundario: resultado de cada agente
 
@@ -416,9 +474,11 @@ Resumimos ganancia y rentabilidad por estrategia.
 *** Figuras, datos y comprobaciones
 
 - Mostrar precio y volumen para el par con la primera semilla del informe.
-  Comparar la métrica principal con las diferencias por semilla y su resumen.
-- Guardar un CSV de parámetros por corrida, otro de rondas (cierre, señal,
-  volumen y contadores de actividad), otro de operaciones (ronda, orden de
+  Mostrar lado a lado las diferencias por semilla de las dos correlaciones,
+  con sus medias e intervalos. Tabular el diagnóstico de órdenes por señal.
+- Guardar un CSV de parámetros por corrida, otro de rondas (cierre, señal
+  usada al decidir, volumen, compras y ventas propuestas por perfil y demás
+  contadores de actividad), otro de operaciones (ronda, orden de
   ejecución, comprador, vendedor, precio) y otro de agentes (identidad,
   perfil, dotación inicial y final, patrimonio y rentabilidad). Vincular
   todos con escenario y semilla.
@@ -426,18 +486,18 @@ Resumimos ganancia y rentabilidad por estrategia.
   expiración y el caso sin cruce. Verificar que se conservan el efectivo y
   las unidades totales, contando lo reservado.
 
-** Versión base y decisiones que dependen del piloto
+** Versión base y comprobaciones pendientes
 
 La versión base utiliza solo operadores aleatorios y seguidores de
 retorno reciente. Proactividad mediante un plan de inventario, MACD, RSI
 y comunicación explícita son candidatos para un experimento separado.
 Futuros, posiciones cortas y apalancamiento quedan fuera del diseño base.
 
-- [ ] Comprobar la traza a mano contra la implementación, además de la
-  prioridad precio-tiempo y la conservación de efectivo e inventario.
-- [ ] Ejecutar el piloto y revisar qué frena las operaciones: ausencia de
-  contrapartida, órdenes sin cruzar o restricciones de recursos. Revisar
-  también el mínimo de precio y la disponibilidad de la métrica.
+- [X] Ejecutar el piloto y comprobar actividad, precio mínimo y disponibilidad
+  de ambas correlaciones en los 10 pares.
+- [ ] Repetir con el código de entrega las comprobaciones de la traza,
+  prioridad precio-tiempo y conservación, y verificar los contadores por
+  lado, perfil y señal con las semillas del piloto.
 - [ ] Congelar la configuración antes de usar las semillas del informe.
   Si se cambia una regla o valor del diseño inicial, registrar qué se
   cambió, por qué y con qué semillas se repitió el piloto.
