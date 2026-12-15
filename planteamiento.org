@@ -150,15 +150,15 @@ directo. El diseño de abajo fija una primera versión para el piloto.
 
 El mercado es al contado, con un único activo y una única divisa.
 
-| Propiedad | Origen | Qué representa |
-|-----------+--------+----------------|
-| Precio de referencia inicial | Parámetro | Cierre inicial para orientar las primeras órdenes. No corresponde a una compraventa. |
-| Libro de órdenes | Estado | Compras y ventas pendientes, ordenadas por precio y antigüedad. Puede arrancar vacío. |
-| Mejor compra y mejor venta | Derivadas del libro | Mayor precio de compra y menor precio de venta pendientes. Si un lado está vacío, el precio de ese lado no está definido. |
-| Último precio negociado | Estado | Precio de la última compraventa ejecutada. No existe antes del primer cruce y no cambia al añadir o retirar órdenes sin negociar. |
-| Historial por ronda | Registro | Cierre y volumen negociado en cada ronda. El volumen cuenta cada unidad intercambiada una sola vez. |
-| Indicadores públicos | Derivados del historial | Señales que los agentes pueden consultar, como la tendencia de los cierres. |
-| Reglas del mercado | Configuración | Validación, prioridad de cruce, caducidad de órdenes y liquidación de las operaciones. |
+| Propiedad                    | Origen                  | Qué representa                                                                                                                    |
+|------------------------------+-------------------------+-----------------------------------------------------------------------------------------------------------------------------------|
+| Precio de referencia inicial | Parámetro               | Cierre inicial para orientar las primeras órdenes. No corresponde a una compraventa.                                              |
+| Libro de órdenes             | Estado                  | Compras y ventas pendientes, ordenadas por precio y antigüedad. Puede arrancar vacío.                                             |
+| Mejor compra y mejor venta   | Derivadas del libro     | Mayor precio de compra y menor precio de venta pendientes. Si un lado está vacío, el precio de ese lado no está definido.         |
+| Último precio negociado      | Estado                  | Precio de la última compraventa ejecutada. No existe antes del primer cruce y no cambia al añadir o retirar órdenes sin negociar. |
+| Historial por ronda          | Registro                | Cierre y volumen negociado en cada ronda. El volumen cuenta cada unidad intercambiada una sola vez.                               |
+| Indicadores públicos         | Derivados del historial | Señales que los agentes pueden consultar, como la tendencia de los cierres.                                                       |
+| Reglas del mercado           | Configuración           | Validación, prioridad de cruce, caducidad de órdenes y liquidación de las operaciones.                                            |
 
 Usamos «último precio», «mejor compra» y «mejor venta» en lugar de la
 etiqueta ambigua «cotización». La capitalización sería
@@ -199,15 +199,15 @@ en proporción al precio, así que no aporta información nueva al modelo base.
 
 ** Agentes: perfil, estado y regla de decisión
 
-| Propiedad | Tipo | Qué representa |
-|-----------+------+----------------|
-| Saldo en divisa | Estado | Efectivo libre y reservado en una orden de compra. |
-| Inventario del activo | Estado | Unidades libres y reservadas en una orden de venta. |
-| Orden pendiente | Estado | Orden viva, si la hay. Se propone un máximo de una por agente. |
-| Indicadores consultados | Perfil | Lista de señales opcionales que consulta. El seguidor consulta la tendencia y el aleatorio no. Ambos usan el último cierre al cotizar. |
-| Estrategia de inversión | Perfil | Regla para elegir el lado. El perfil también recoge la probabilidad de activarse y la regla para fijar el precio límite. |
-| Aversión al riesgo | Perfil opcional | Podría representarse con un límite de inventario. En el experimento base no se varía entre perfiles. |
-| Acción | Salida de la decisión | Vector (lado, precio límite, cantidad), o esperar. La cantidad es una unidad en el modelo base. |
+| Propiedad               | Tipo                  | Qué representa                                                                                                                         |
+|-------------------------+-----------------------+----------------------------------------------------------------------------------------------------------------------------------------|
+| Saldo en divisa         | Estado                | Efectivo libre y reservado en una orden de compra.                                                                                     |
+| Inventario del activo   | Estado                | Unidades libres y reservadas en una orden de venta.                                                                                    |
+| Orden pendiente         | Estado                | Orden viva, si la hay. Se propone un máximo de una por agente.                                                                         |
+| Indicadores consultados | Perfil                | Lista de señales opcionales que consulta. El seguidor consulta la tendencia y el aleatorio no. Ambos usan el último cierre al cotizar. |
+| Estrategia de inversión | Perfil                | Regla para elegir el lado. El perfil también recoge la probabilidad de activarse y la regla para fijar el precio límite.               |
+| Aversión al riesgo      | Perfil opcional       | Podría representarse con un límite de inventario. En el experimento base no se varía entre perfiles.                                   |
+| Acción                  | Salida de la decisión | Vector (lado, precio límite, cantidad), o esperar. La cantidad es una unidad en el modelo base.                                        |
 
 Ambos perfiles comparten las reglas de activación, cotización y recursos.
 El vector es ~(lado, precio_límite, 1)~ o ~esperar~. Al inicio de cada ronda,
@@ -282,17 +282,17 @@ aprendizaje, proactividad, sociabilidad, racionalidad, benevolencia y
 veracidad. Usaremos esa lista para valorar el diseño, no como rúbrica de
 calificación.
 
-| Grupo | Propiedad | Criterio observable | Mercado base (previsto, sin verificar) |
-|-------+-----------+---------------------+----------------------------------------|
-| Débil | Autonomía | El operador elige y propone su acción con su propia regla. | Sí, en ambos perfiles. El libro valida y cruza, pero no decide qué orden propone cada agente. |
-| Débil | Reactividad | Al cambiar la observación pública y fijar estado y sorteos, cambia la respuesta. | Sí. El cierre afecta al precio límite en ambos perfiles y la señal afecta al lado en el seguidor. |
-| Fuerte | Movilidad | El agente cambia de posición dentro de un entorno espacial. | No aplica: cambiar el inventario no es desplazarse. |
-| Fuerte | Aprendizaje | La experiencia modifica la política o sus parámetros. Con los mismos datos, la política actualizada puede decidir distinto. | No. Consultar precios pasados con una regla fija no modifica la política. |
-| Fuerte | Proactividad | El agente mantiene un objetivo y sigue o reajusta un plan a lo largo de varias rondas. | No. Seguir una señal es reaccionar. Candidato: planificar varias órdenes para alcanzar un inventario objetivo. |
-| Fuerte | Sociabilidad | La acción de un agente llega a otro, directamente o a través del entorno, y afecta a sus opciones o decisiones. | Sí, indirecta: una orden aporta contrapartida y un cruce cambia el precio público que otros usan. |
-| Fuerte | Racionalidad | La elección es coherente con un objetivo explícito, la información y las alternativas disponibles. | Parcial. Hay reglas de decisión y restricciones de recursos, pero no una elección explícita entre alternativas según un objetivo. |
-| Fuerte | Benevolencia | El agente toma alguna decisión en beneficio del sistema, incluso si no es la mejor para sí. | No. No hay un objetivo del sistema en la política individual. |
-| Fuerte | Veracidad | Si el agente comunica un hecho o un estado propio, se puede contrastar el mensaje con el estado real. | No evaluable: las órdenes expresan ofertas, no informes sobre el estado del agente. Validar recursos en el libro no prueba veracidad. |
+| Grupo  | Propiedad    | Criterio observable                                                                                                         | Mercado base (previsto, sin verificar)                                                                                                |
+|--------+--------------+-----------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------|
+| Débil  | Autonomía    | El operador elige y propone su acción con su propia regla.                                                                  | Sí, en ambos perfiles. El libro valida y cruza, pero no decide qué orden propone cada agente.                                         |
+| Débil  | Reactividad  | Al cambiar la observación pública y fijar estado y sorteos, cambia la respuesta.                                            | Sí. El cierre afecta al precio límite en ambos perfiles y la señal afecta al lado en el seguidor.                                     |
+| Fuerte | Movilidad    | El agente cambia de posición dentro de un entorno espacial.                                                                 | No aplica: cambiar el inventario no es desplazarse.                                                                                   |
+| Fuerte | Aprendizaje  | La experiencia modifica la política o sus parámetros. Con los mismos datos, la política actualizada puede decidir distinto. | No. Consultar precios pasados con una regla fija no modifica la política.                                                             |
+| Fuerte | Proactividad | El agente mantiene un objetivo y sigue o reajusta un plan a lo largo de varias rondas.                                      | No. Seguir una señal es reaccionar. Candidato: planificar varias órdenes para alcanzar un inventario objetivo.                        |
+| Fuerte | Sociabilidad | La acción de un agente llega a otro, directamente o a través del entorno, y afecta a sus opciones o decisiones.             | Sí, indirecta: una orden aporta contrapartida y un cruce cambia el precio público que otros usan.                                     |
+| Fuerte | Racionalidad | La elección es coherente con un objetivo explícito, la información y las alternativas disponibles.                          | Parcial. Hay reglas de decisión y restricciones de recursos, pero no una elección explícita entre alternativas según un objetivo.     |
+| Fuerte | Benevolencia | El agente toma alguna decisión en beneficio del sistema, incluso si no es la mejor para sí.                                 | No. No hay un objetivo del sistema en la política individual.                                                                         |
+| Fuerte | Veracidad    | Si el agente comunica un hecho o un estado propio, se puede contrastar el mensaje con el estado real.                       | No evaluable: las órdenes expresan ofertas, no informes sobre el estado del agente. Validar recursos en el libro no prueba veracidad. |
 
 *Cooperatividad.* No aparece como propiedad separada en las listas
 anotadas. El 22 de octubre se habló de redes de contratos como ejemplo de
