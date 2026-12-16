@@ -1,8 +1,9 @@
 (defpackage #:artificial-market
-  (:use #:cl))
+  (:use #:cl)
+  (:export #:run-simulation #:run-experiment))
 (in-package #:artificial-market)
 
-(defstruct trader name (cash 1000) (units 10))
+(defstruct trader name (cash 1000) (units 10) (profile :random))
 (defstruct order trader limit expires-at)
 (defstruct market bids asks (round 0) last-price (volume 0))
 
@@ -27,6 +28,10 @@
   (- (trader-units trader)
      (if (find trader (market-asks market) :key #'order-trader) 1 0)))
 
+(defun resting-order (market trader)
+  (or (find trader (market-bids market) :key #'order-trader)
+      (find trader (market-asks market) :key #'order-trader)))
+
 (defun settle (market buyer seller price)
   (decf (trader-cash buyer) price)
   (incf (trader-cash seller) price)
@@ -40,8 +45,7 @@
   (check-type limit (integer 1 *))
   (let* ((buy-p (ecase side (:buy t) (:sell nil)))
          (best (first (if buy-p (market-asks market) (market-bids market)))))
-    (when (or (find trader (market-bids market) :key #'order-trader)
-              (find trader (market-asks market) :key #'order-trader))
+    (when (resting-order market trader)
       (error "~A already has a resting order." (trader-name trader)))
     (unless (if buy-p (>= (trader-cash trader) limit) (plusp (trader-units trader)))
       (error "~A cannot cover the order." (trader-name trader)))
